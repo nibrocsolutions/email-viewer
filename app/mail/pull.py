@@ -26,6 +26,15 @@ from app.models import Attachment, Message, PulledKey, PullFailure, Setting
 
 log = logging.getLogger("mail.pull")
 UNCONFIGURED_ERROR = "No bucket is set. Enter it on the Admin page."
+OLD_UNCONFIGURED_ERROR = "S3_BUCKET is not set. Add it to the environment and restart the app."
+
+
+def is_unconfigured_error(message: str) -> bool:
+    text = (message or "").strip()
+    if text in {UNCONFIGURED_ERROR, OLD_UNCONFIGURED_ERROR}:
+        return True
+    lowered = text.lower()
+    return "s3_bucket is not set" in lowered and "restart" in lowered
 
 
 @dataclass

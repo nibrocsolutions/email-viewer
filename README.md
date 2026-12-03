@@ -67,7 +67,7 @@ AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
 ```
 
-Values saved on Admin are kept in this device's database and are used instead of the environment. The secret access key is stored there and is not shown again. Leave the access key blank to use the usual AWS credential chain (a shared credentials file or a role). `S3_PREFIX` is optional. `incoming` is treated as the folder `incoming/`. `AWS_REGION` should be the bucket's region. `S3_ENDPOINT_URL` is only for an S3-compatible service. `AWS_SESSION_TOKEN`, when you use one, stays in the environment.
+Values saved on Admin are kept in this device's database and are used instead of the environment. The next pull uses them, including Pull now. The app does not need a restart. The secret access key is stored there and is not shown again. Leave the access key blank to use the usual AWS credential chain (a shared credentials file or a role). `S3_PREFIX` is optional. `incoming` is treated as the folder `incoming/`. `AWS_REGION` should be the bucket's region. `S3_ENDPOINT_URL` is only for an S3-compatible service. `AWS_SESSION_TOKEN`, when you use one, stays in the environment.
 
 A pull that finds a large backlog saves 100 new messages at a time and continues until it is caught up. After that it waits for the schedule. Files larger than 40 MB, empty files, and files that are not email are set aside and are not retried. A download error is retried up to five times.
 
