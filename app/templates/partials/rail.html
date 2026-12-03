@@ -1,0 +1,19 @@
+<aside class="rail">
+  <a class="brand" href="/">{% include "partials/mark.html" %}<span>Mail</span></a>
+  <nav class="rail-nav" aria-label="Folders">
+    {% for key, label in BOXES %}
+    <a class="nav-link{% if active == key %} is-current{% endif %}" href="{% if key == 'inbox' %}/{% else %}/?box={{ key }}{% endif %}"{% if active == key %} aria-current="page"{% endif %}>
+      <span>{{ label }}</span>
+      {% if counts[key] %}<span class="count">{{ counts[key] }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </nav>
+  <div class="rail-foot">
+    <a class="nav-link{% if active == 'admin' %} is-current{% endif %}" href="/admin"{% if active == 'admin' %} aria-current="page"{% endif %}>Admin</a>
+    <p class="whoami">{{ user.name }}</p>
+    <form method="post" action="/logout">
+      {{ csrf() }}
+      <button type="submit" class="text-btn">Sign out</button>
+    </form>
+  </div>
+</aside>

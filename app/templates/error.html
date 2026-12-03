@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Mail{% endblock %}
+{% block body_class %}guest{% endblock %}
+{% block body %}
+<main class="login" id="main">
+  <section class="login-card">
+    <a class="brand brand-dark" href="/">{% include "partials/mark.html" %}<span>Mail</span></a>
+    <h1>{{ title }}</h1>
+    <p class="lede">{{ message }}</p>
+    <p><a class="btn btn-primary" href="{{ '/' if user else '/login' }}">Back</a></p>
+  </section>
+</main>
+{% endblock %}

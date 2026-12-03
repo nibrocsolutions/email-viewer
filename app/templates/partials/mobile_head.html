@@ -1,0 +1,13 @@
+<header class="mobile-head">
+  {% if message is defined and message %}
+  <a class="back" href="{{ back_href }}">{{ box_label }}</a>
+  {% else %}
+  <a class="brand" href="/">{% include "partials/mark.html" %}<span>Mail</span></a>
+  {% endif %}
+  <span class="mobile-title">{% if active == 'admin' %}Admin{% elif message is defined and message %}Message{% else %}{{ box_label }}{% endif %}</span>
+  {% if active == 'admin' %}
+  <a class="head-link" href="/">Inbox</a>
+  {% else %}
+  <a class="head-link" href="/admin">Admin</a>
+  {% endif %}
+</header>

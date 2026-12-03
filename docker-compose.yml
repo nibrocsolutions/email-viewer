@@ -1,0 +1,57 @@
+# Port 8066 is published on every interface, the same way a home server publishes a port.
+name: email-viewer
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mail}
+      POSTGRES_DB: mail
+    volumes:
+      - mail-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mail -d mail"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    build: .
+    ports:
+      - "8066:8066"
+    environment:
+      ENV: ${ENV:-development}
+      DATABASE_URL: postgresql+psycopg://mail:${POSTGRES_PASSWORD:-mail}@db:5432/mail
+      DATA_DIR: /data
+      SESSION_SECRET: ${SESSION_SECRET:-dev-only-session-secret}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@nibrocsolutions.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-changeme}
+      ADMIN_NAME: ${ADMIN_NAME:-Rob}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8066}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/New_York}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_PREFIX: ${S3_PREFIX:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+    volumes:
+      - mail-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8066/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  mail-db:
+  mail-data:

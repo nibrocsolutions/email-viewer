@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Mail{% endblock %}
+{% block body_class %}guest{% endblock %}
+{% block body %}
+<main class="login" id="main">
+  <section class="login-card">
+    <a class="brand brand-dark" href="/">{% include "partials/mark.html" %}<span>Mail</span></a>
+    <h1>Sign in</h1>
+    <p class="lede">Read mail after it has been pulled onto this device.</p>
+    {% include "partials/flash.html" %}
+    <form method="post" action="/login" class="stack">
+      {{ csrf() }}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <label>
+        <span>Email</span>
+        <input type="email" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required enterkeyhint="next">
+      </label>
+      <label>
+        <span>Password</span>
+        <input type="password" name="password" autocomplete="current-password" required enterkeyhint="go">
+      </label>
+      <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+  </section>
+</main>
+{% endblock %}
