@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{% if message %}{{ message.subject }} · {% endif %}{{ box_label }} · Mail{% endblock %}
+{% block body_class %}mail{% endblock %}
+{% block body %}
+<div class="shell shell-mail{% if message %} shell-reading{% endif %}">
+  {% include "partials/mobile_head.html" %}
+  {% include "partials/rail.html" %}
+  <section class="list-pane"{% if not message %} id="main"{% endif %}>
+    <nav class="mobile-folders" aria-label="Folders">
+      {% for key, label in BOXES %}
+      <a class="pill{% if active == key %} is-current{% endif %}" href="{% if key == 'inbox' %}/{% else %}/?box={{ key }}{% endif %}"{% if active == key %} aria-current="page"{% endif %}>
+        {{ label }}{% if counts[key] %} <span>{{ counts[key] }}</span>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+    <form class="search" method="get" action="/">
+      {% if box != 'inbox' %}<input type="hidden" name="box" value="{{ box }}">{% endif %}
+      <input type="search" name="q" value="{{ q }}" placeholder="Search sender or subject" aria-label="Search sender or subject" enterkeyhint="search">
+      {% if q %}<a class="clear-search" href="{{ clear_href }}">Clear</a>{% endif %}
+    </form>
+    {% include "partials/flash.html" %}
+    {% if has_samples %}
+    <p class="banner">These are sample messages on this device. Mail from Amazon shows up here only after a pull.</p>
+    {% elif not bucket_configured and not messages %}
+    <p class="banner">Amazon S3 is not configured, so a pull has nowhere to go.</p>
+    {% endif %}
+    <p class="list-count">{{ total }} {% if box == 'unread' %}unread{% elif box == 'starred' %}starred{% else %}saved{% endif %}</p>
+    {% if messages %}
+    <div class="rows">
+      {% for m in messages %}
+      <article class="row{% if not m.is_read %} unread{% endif %}{% if message and message.id == m.id %} is-open{% endif %}" data-id="{{ m.id }}">
+        <a class="row-open" href="{{ message_href(m.id, box, q, page) }}"{% if message and message.id == m.id %} aria-current="page"{% endif %}>
+          <span class="sr-only">Open {{ m.subject }} from {{ sender_label(m.from_name, m.from_email) }}</span>
+        </a>
+        {% with action='/m/' ~ m.id ~ '/star', return_to=list_href, starred=m.is_starred %}
+          {% include "partials/star.html" %}
+        {% endwith %}
+        <div class="row-body">
+          <div class="row-line">
+            <span class="from">{{ sender_label(m.from_name, m.from_email) }}</span>
+            <time datetime="{{ m.sent_at.isoformat() if m.sent_at else '' }}">{{ m.sent_at|list_when(timezone) }}</time>
+          </div>
+          <div class="row-line">
+            <span class="subject">{{ m.subject }}</span>
+            {% if m.sample %}<span class="chip">Sample</span>{% endif %}
+            {% if m.has_attachments %}
+            <svg class="clip" viewBox="0 0 24 24" aria-label="Has attachments"><path d="M8 12.5 14.8 5.7a3 3 0 0 1 4.2 4.2l-8.2 8.2a4.2 4.2 0 0 1-6-6l8-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+            {% endif %}
+          </div>
+          {% if m.snippet %}<p class="snippet">{{ m.snippet }}</p>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% if page > 1 or has_more %}
+    <nav class="pager" aria-label="More messages">
+      {% if page > 1 %}<a href="{{ newer_href }}">Newer</a>{% endif %}
+      {% if has_more %}<a href="{{ older_href }}">Older</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="empty">
+      {% if q %}
+      <h1>Nothing matches</h1>
+      <p>No saved message has that sender or subject.</p>
+      {% elif box == 'unread' %}
+      <h1>You're caught up</h1>
+      <p>Every saved message has been opened.</p>
+      {% elif box == 'starred' %}
+      <h1>No starred mail</h1>
+      <p>Star a message and it stays in this folder.</p>
+      {% else %}
+      <h1>No mail yet</h1>
+      <p>Messages appear here after they are pulled. Nothing in the bucket is shown before that.</p>
+      <p><a href="/admin">Admin</a> sets the schedule. It starts out hourly.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+  <article class="reader"{% if message %} id="main"{% endif %}>
+    {% if message %}
+    <header class="letter-head">
+      <div class="actions">
+        {% with action='/m/' ~ message.id ~ '/star', return_to=here, starred=message.is_starred %}
+          {% include "partials/star.html" %}
+        {% endwith %}
+        <form method="post" action="/m/{{ message.id }}/unread">
+          {{ csrf() }}
+          <input type="hidden" name="return" value="{{ back_href }}">
+          <button type="submit" class="btn btn-ghost">Mark unread</button>
+        </form>
+        {% if message.html_body %}
+          {% if plain %}
+          <a class="btn btn-ghost" href="{{ html_href }}">Show HTML</a>
+          {% else %}
+          <a class="btn btn-ghost" href="{{ text_href }}">Plain text</a>
+          {% endif %}
+        {% endif %}
+        <a class="btn btn-ghost" href="/m/{{ message.id }}/raw">Original</a>
+      </div>
+      <h1>{{ message.subject }}</h1>
+      <div class="who">
+        <span class="avatar avatar-{{ avatar_index(message.from_email, message.from_name) }}">{{ initials(message.from_name, message.from_email) }}</span>
+        <div>
+          <strong>{{ sender_label(message.from_name, message.from_email) }}</strong>
+          {% if message.from_email %}<span class="addr">{{ message.from_email }}</span>{% endif %}
+          <span class="to-line">To {{ message.to_text or "you" }}</span>
+        </div>
+      </div>
+      <p class="date">{{ message.sent_at|reader_when(timezone) }}{% if message.sample %} <span class="chip">Sample</span>{% endif %}</p>
+      {% if message.cc_text or message.reply_to %}
+      <details class="meta">
+        <summary>Details</summary>
+        <dl>
+          {% if message.cc_text %}<div><dt>Cc</dt><dd>{{ message.cc_text }}</dd></div>{% endif %}
+          {% if message.reply_to %}<div><dt>Reply-To</dt><dd>{{ message.reply_to }}</dd></div>{% endif %}
+        </dl>
+      </details>
+      {% endif %}
+      {% if has_remote and not plain %}
+      <form method="post" action="/m/{{ message.id }}/images" class="image-toggle">
+        {{ csrf() }}
+        <input type="hidden" name="return" value="{{ here }}">
+        {% if message.show_images %}
+        <input type="hidden" name="show" value="0">
+        <button type="submit" class="btn btn-ghost">Hide images</button>
+        {% else %}
+        <input type="hidden" name="show" value="1">
+        <button type="submit" class="btn btn-ghost">Load images</button>
+        <p class="hint">Remote images stay off until you load them. Private addresses are refused.</p>
+        {% endif %}
+      </form>
+      {% endif %}
+    </header>
+    {% if plain or not message.html_body %}
+    <div class="letter letter-text">{{ message.text_body|linkify }}</div>
+    {% else %}
+    <div class="letter">{{ body_html }}</div>
+    {% endif %}
+    {% if message.attachments %}
+    <ul class="files">
+      {% for item in message.attachments %}
+      <li>
+        <a href="/m/{{ message.id }}/files/{{ item.id }}">
+          <span class="file-ext">{{ item.filename.rsplit('.', 1)[-1]|upper }}</span>
+          <span class="file-name"><strong>{{ item.filename }}</strong><small>{{ item.size_bytes|bytes }}</small></span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% else %}
+    <div class="reader-empty">
+      <p>Choose a message to read it.</p>
+    </div>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}

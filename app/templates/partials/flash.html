@@ -1,0 +1,3 @@
+{% for item in flash %}
+<p class="flash flash-{{ item.level }}" role="status">{{ item.message }}</p>
+{% endfor %}

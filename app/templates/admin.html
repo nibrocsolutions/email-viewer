@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Admin · Mail{% endblock %}
+{% block body_class %}admin{% endblock %}
+{% block body %}
+<div class="shell shell-admin" data-pulling="{{ 'true' if pulling else 'false' }}">
+  {% include "partials/mobile_head.html" %}
+  {% include "partials/rail.html" %}
+  <main class="admin-main" id="main">
+    {% include "partials/flash.html" %}
+    <header class="page-head">
+      <h1>Admin</h1>
+      <p class="lede">Mail is pulled from Amazon S3 and only then shown in the inbox. A file that was already pulled is skipped.</p>
+    </header>
+
+    <section class="panel" aria-labelledby="schedule-title">
+      <h2 id="schedule-title">Pull schedule</h2>
+      <p>Mail is pulled <strong data-interval-sentence>{{ phrase }}</strong>.</p>
+      <form method="post" action="/admin/interval" class="stack">
+        {{ csrf() }}
+        <label class="select-wrap">
+          <span>How often</span>
+          <select id="interval" name="interval">
+            {% for minutes, label, choice_phrase in INTERVAL_CHOICES %}
+            <option value="{{ minutes }}" data-phrase="{{ choice_phrase }}"{% if minutes == setting.pull_interval_minutes %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary">Save schedule</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="pull-title">
+      <h2 id="pull-title">Pull now</h2>
+      {% if pulling %}
+      <p class="status-line">A pull is running.</p>
+      {% elif setting.last_pull_finished_at %}
+      <p class="status-line">Last pull {{ setting.last_pull_finished_at|reader_when(timezone) }}.</p>
+      {% else %}
+      <p class="status-line">No pull has finished yet.</p>
+      {% endif %}
+      {% if setting.last_pull_finished_at or setting.last_pull_error %}
+      <ul class="stats">
+        <li><strong>{{ setting.last_imported }}</strong> imported</li>
+        <li><strong>{{ setting.last_skipped }}</strong> already pulled</li>
+        <li><strong>{{ setting.last_failed }}</strong> failed</li>
+        <li><strong>{{ setting.last_abandoned }}</strong> set aside</li>
+      </ul>
+      {% endif %}
+      {% if setting.last_pull_error %}
+      <p class="banner banner-warn">{{ setting.last_pull_error }}</p>
+      {% endif %}
+      {% if setting.next_pull_at and not pulling %}
+      <p class="hint">Next pull {{ setting.next_pull_at|reader_when(timezone) }}.</p>
+      {% endif %}
+      <p class="hint">Failed files are tried again, up to five times. Empty files, files over 40 MB, and files that are not email are set aside and not downloaded again.</p>
+      <form method="post" action="/admin/pull">
+        {{ csrf() }}
+        <button type="submit" class="btn btn-ghost"{% if pulling %} disabled{% endif %}>Pull now</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="s3-title">
+      <h2 id="s3-title">Amazon S3</h2>
+      <p>SES writes each received message into the bucket as the raw email. The bucket and keys stay in the environment, not on this page.</p>
+      <dl class="facts">
+        <div><dt>Bucket</dt><dd>{{ connection.bucket }}</dd></div>
+        <div><dt>Prefix</dt><dd>{{ connection.prefix }}</dd></div>
+        <div><dt>Region</dt><dd>{{ connection.region }}</dd></div>
+        <div><dt>Credentials</dt><dd>{{ connection.credentials }}</dd></div>
+      </dl>
+      {% if not connection.configured %}
+      <p class="banner">Set <code>S3_BUCKET</code> and restart. Until then the inbox only shows mail that is already saved on this device.</p>
+      {% endif %}
+    </section>
+
+    <form method="post" action="/logout" class="mobile-signout">
+      {{ csrf() }}
+      <button type="submit" class="text-btn">Sign out</button>
+    </form>
+  </main>
+</div>
+{% endblock %}

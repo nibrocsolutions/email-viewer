@@ -1,0 +1,7 @@
+<form method="post" action="{{ action }}" class="star-form" data-star>
+  {{ csrf() }}
+  <input type="hidden" name="return" value="{{ return_to }}">
+  <button type="submit" class="star-btn{% if starred %} is-on{% endif %}" aria-pressed="{{ 'true' if starred else 'false' }}" aria-label="{{ 'Remove star' if starred else 'Star' }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 14.7 9l6.3.6-4.8 4.1 1.5 6.1L12 16.8 6.3 19.8l1.5-6.1L3 9.6 9.3 9 12 3.2Z"></path></svg>
+  </button>
+</form>
