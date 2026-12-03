@@ -16,8 +16,9 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 
 from app.config import Settings
-from app.db import make_engine, make_session_factory
+from app.db import ensure_settings_columns, make_engine, make_session_factory
 from app.errors import AuthRedirect, FormExpired
+from app.mail.connection import effective_settings
 from app.mail.schedule import PullScheduler
 from app.mail.store import open_store
 from app.security import configure_password_rounds, safe_next
@@ -137,7 +138,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         override = getattr(app.state, "store_override", None)
         if override is not None:
             return override
-        return open_store(settings)
+        db = session_factory()
+        try:
+            current = effective_settings(db, app.state.settings)
+        finally:
+            db.close()
+        return open_store(current)
 
     app.state.scheduler = PullScheduler(session_factory, settings, store_resolver)
     seed(app)
@@ -238,3 +244,4 @@ def init_database(engine) -> None:
     from app.db import Base
 
     Base.metadata.create_all(engine)
+    ensure_settings_columns(engine)

@@ -377,7 +377,22 @@ img { max-width: 100%; height: auto; }
 .panel h2 { margin: 0 0 8px; font-size: 1.05rem; letter-spacing: -0.02em; }
 .stack { display: grid; gap: 12px; }
 label span { display: block; font-weight: 600; margin-bottom: 6px; }
-input[type="email"], input[type="password"], select {
+.field-hint { color: var(--muted); font-weight: 400; font-size: 0.9rem; margin: 6px 0 0; }
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+.check span { display: inline; margin: 0; }
+input[type="email"], input[type="password"], input[type="text"], input[type="url"], select {
   width: 100%;
   min-height: 48px;
   font-size: 16px;

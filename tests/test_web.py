@@ -135,6 +135,175 @@ def test_schedule_dropdown_saves_only_known_intervals(admin):
     assert "Choose one of the schedules" in stayed.text
 
 
+def test_remember_email_is_filled_in_on_the_next_visit(client):
+    page = client.get("/login")
+    assert "Remember email" in page.text
+    assert 'name="remember"' in page.text
+    signed = client.post(
+        "/login",
+        data={
+            "email": "owner@mail.test",
+            "password": "correct-horse-battery",
+            "csrf_token": csrf(page.text),
+            "next": "/",
+            "remember": "1",
+        },
+        follow_redirects=False,
+    )
+    assert signed.status_code == 303
+    assert 'mail_email="owner@mail.test"' in signed.headers["set-cookie"]
+    home = client.get("/")
+    client.post("/logout", data={"csrf_token": csrf(home.text)}, follow_redirects=False)
+    remembered = client.get("/login")
+    assert 'value="owner@mail.test"' in remembered.text
+    assert 'name="remember" value="1" checked' in remembered.text
+    cleared = client.post(
+        "/login",
+        data={
+            "email": "owner@mail.test",
+            "password": "correct-horse-battery",
+            "csrf_token": csrf(remembered.text),
+            "next": "/",
+        },
+        follow_redirects=False,
+    )
+    assert "mail_email=" in cleared.headers["set-cookie"]
+    client.post("/logout", data={"csrf_token": csrf(client.get("/").text)}, follow_redirects=False)
+    blank = client.get("/login")
+    assert 'value="owner@mail.test"' not in blank.text
+    assert 'name="remember" value="1" checked' not in blank.text
+
+
+def test_remember_email_survives_a_wrong_password(client):
+    page = client.get("/login")
+    refused = client.post(
+        "/login",
+        data={
+            "email": "owner@mail.test",
+            "password": "nope",
+            "csrf_token": csrf(page.text),
+            "next": "/",
+            "remember": "1",
+        },
+        follow_redirects=False,
+    )
+    assert refused.status_code == 303
+    again = client.get("/login")
+    assert 'value="owner@mail.test"' in again.text
+    assert "not right" in again.text
+
+
+def test_admin_saves_the_bucket_and_keeps_the_secret_off_the_page(admin, app, monkeypatch):
+    secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    key = "AKIAIOSFODNN7EXAMPLE"
+    page = admin.get("/admin")
+    assert "Save bucket" in page.text
+    assert "Enter a bucket to start pulling" in page.text
+    saved = submit(
+        admin,
+        "/admin/bucket",
+        {
+            "bucket": "ses-mail-inbox",
+            "prefix": "incoming",
+            "region": "us-east-1",
+            "access_key_id": key,
+            "secret_access_key": secret,
+            "endpoint_url": "https://s3.example.test",
+        },
+    )
+    assert saved.status_code == 303
+    updated = admin.get("/admin")
+    assert secret not in updated.text
+    assert 'value="ses-mail-inbox"' in updated.text
+    assert 'value="incoming/"' in updated.text
+    assert f'value="{key}"' in updated.text
+    assert 'value="https://s3.example.test"' in updated.text
+    assert "A secret access key is saved" in updated.text
+    assert "Saved on this device" in updated.text
+    assert "Enter a bucket to start pulling" not in updated.text
+    kept = submit(
+        admin,
+        "/admin/bucket",
+        {
+            "bucket": "ses-mail-inbox",
+            "prefix": "incoming/",
+            "region": "us-east-1",
+            "access_key_id": key,
+            "secret_access_key": "",
+            "endpoint_url": "https://s3.example.test",
+        },
+    )
+    assert kept.status_code == 303
+    from app.mail.connection import effective_settings
+
+    db = app.state.SessionLocal()
+    try:
+        current = effective_settings(db, app.state.settings)
+    finally:
+        db.close()
+    assert current.s3_bucket == "ses-mail-inbox"
+    assert current.s3_prefix == "incoming/"
+    assert current.aws_secret_access_key == secret
+    assert secret not in admin.get("/admin").text
+    seen = {}
+
+    def fake_open(settings):
+        seen["bucket"] = settings.s3_bucket
+        from app.mail.store import MemoryStore
+
+        return MemoryStore(settings.s3_bucket, {})
+
+    monkeypatch.setattr("app.web.routes.admin.open_store", fake_open)
+    monkeypatch.setattr("app.main.open_store", fake_open)
+    pulled = submit(admin, "/admin/pull", {})
+    assert pulled.status_code == 303
+    assert seen["bucket"] == "ses-mail-inbox"
+    assert app.state.scheduler.store_resolver().bucket == "ses-mail-inbox"
+    removed = submit(
+        admin,
+        "/admin/bucket",
+        {
+            "bucket": "ses-mail-inbox",
+            "region": "us-east-1",
+            "clear_key": "1",
+        },
+    )
+    assert removed.status_code == 303
+    db = app.state.SessionLocal()
+    try:
+        current = effective_settings(db, app.state.settings)
+    finally:
+        db.close()
+    assert current.s3_bucket == "ses-mail-inbox"
+    assert current.aws_access_key_id == ""
+    assert current.aws_secret_access_key == ""
+    cleared = admin.get("/admin")
+    assert "A secret access key is saved" not in cleared.text
+    assert key not in cleared.text
+
+
+def test_saving_a_bucket_clears_the_missing_bucket_notice(admin):
+    started = submit(admin, "/admin/pull", {})
+    assert started.status_code == 303
+    assert "No bucket is set" in admin.get("/admin").text
+    saved = submit(admin, "/admin/bucket", {"bucket": "ses-mail-inbox", "region": "us-east-1"})
+    assert saved.status_code == 303
+    page = admin.get("/admin")
+    assert "No bucket is set" not in page.text
+    assert "Bucket settings saved" in page.text
+
+
+def test_bad_bucket_values_are_rejected(admin):
+    rejected = submit(admin, "/admin/bucket", {"bucket": "Not A Bucket", "region": "us-east-1"})
+    assert rejected.status_code == 303
+    page = admin.get("/admin")
+    assert "lowercase" in page.text
+    assert 'value="Not A Bucket"' not in page.text
+    prefix = submit(admin, "/admin/bucket", {"bucket": "ses-mail-inbox", "prefix": "incoming/../secret"})
+    assert prefix.status_code == 303
+    assert "cannot contain" in admin.get("/admin").text
+
+
 def test_wrong_password_and_production_rules(client, tmp_path):
     page = client.get("/login")
     refused = client.post(

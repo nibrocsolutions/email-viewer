@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.constants import PAGE_SIZE
+from app.mail.connection import effective_settings
 from app.mail.images import ImageRefused, fetch_remote_image
 from app.mail.pull import data_file
 from app.mail.sanitize import html_has_remote_images, sanitize_html, url_hash
@@ -85,7 +86,7 @@ def inbox(
         ).all()
     )
     has_samples = bool(db.scalar(select(Message.id).where(Message.sample.is_(True)).limit(1)))
-    settings = request.app.state.settings
+    configured = effective_settings(db, request.app.state.settings).bucket_configured
     return render(
         request,
         db,
@@ -103,7 +104,7 @@ def inbox(
         clear_href=list_href(chosen, "", 1),
         older_href=list_href(chosen, query, number + 1),
         newer_href=list_href(chosen, query, number - 1),
-        has_samples=has_samples and not settings.bucket_configured,
+        has_samples=has_samples and not configured,
         setting=None,
     )
 
@@ -159,7 +160,7 @@ def read_message(
     )
     here = message_href(message.id, chosen, query, number, view="text" if plain else None)
     has_samples = bool(db.scalar(select(Message.id).where(Message.sample.is_(True)).limit(1)))
-    settings = request.app.state.settings
+    configured = effective_settings(db, request.app.state.settings).bucket_configured
     return render(
         request,
         db,
@@ -184,7 +185,7 @@ def read_message(
         older_href=list_href(chosen, query, number + 1),
         newer_href=list_href(chosen, query, number - 1),
         has_remote=html_has_remote_images(message.html_body),
-        has_samples=has_samples and not settings.bucket_configured,
+        has_samples=has_samples and not configured,
     )
 
 
