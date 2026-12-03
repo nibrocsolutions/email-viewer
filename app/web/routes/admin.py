@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.constants import INTERVAL_MINUTES, interval_phrase
 from app.formatting import as_utc
-from app.mail.connection import BucketFormError, connection_view, effective_settings, save_bucket
+from app.mail.connection import (
+    BucketFormError,
+    connection_view,
+    effective_settings,
+    save_bucket,
+    settle_pull_notice,
+)
 from app.mail.pull import get_setting, pull_once, reschedule
 from app.mail.store import open_store
 from app.web.deps import flash, get_db, posted, redirect, require_user
@@ -29,6 +35,8 @@ def resolve_store(request: Request, db):
 def admin_page(request: Request, db: Session = Depends(get_db)):
     require_user(request, db)
     row = get_setting(db)
+    connection = connection_view(db, request.app.state.settings)
+    settle_pull_notice(row, connection["configured"])
     return render(
         request,
         db,
@@ -37,7 +45,7 @@ def admin_page(request: Request, db: Session = Depends(get_db)):
         setting=row,
         phrase=interval_phrase(row.pull_interval_minutes),
         pulling=_pulling(row),
-        connection=connection_view(db, request.app.state.settings),
+        connection=connection,
     )
 
 

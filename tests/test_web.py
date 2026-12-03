@@ -282,6 +282,46 @@ def test_admin_saves_the_bucket_and_keeps_the_secret_off_the_page(admin, app, mo
     assert key not in cleared.text
 
 
+def test_old_restart_notice_is_replaced_and_then_cleared(admin, app):
+    from datetime import datetime, timezone
+
+    from app.mail.pull import OLD_UNCONFIGURED_ERROR, get_setting
+
+    db = app.state.SessionLocal()
+    try:
+        row = get_setting(db)
+        row.last_pull_error = OLD_UNCONFIGURED_ERROR
+        row.last_pull_finished_at = datetime.now(timezone.utc)
+        db.commit()
+    finally:
+        db.close()
+    before = admin.get("/admin")
+    assert "restart the app" not in before.text
+    assert "S3_BUCKET is not set" not in before.text
+    assert "No bucket is set. Enter it on the Admin page." in before.text
+    saved = submit(admin, "/admin/bucket", {"bucket": "ses-mail-inbox", "region": "us-east-1"})
+    assert saved.status_code == 303
+    after = admin.get("/admin")
+    assert "restart the app" not in after.text
+    assert "No bucket is set" not in after.text
+    assert "No restart is needed" in after.text
+    db = app.state.SessionLocal()
+    try:
+        row = get_setting(db)
+        row.last_pull_error = OLD_UNCONFIGURED_ERROR
+        db.commit()
+    finally:
+        db.close()
+    cleared = admin.get("/admin")
+    assert "restart the app" not in cleared.text
+    assert "S3_BUCKET is not set" not in cleared.text
+    db = app.state.SessionLocal()
+    try:
+        assert get_setting(db).last_pull_error == ""
+    finally:
+        db.close()
+
+
 def test_saving_a_bucket_clears_the_missing_bucket_notice(admin):
     started = submit(admin, "/admin/pull", {})
     assert started.status_code == 303

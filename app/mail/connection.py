@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from sqlalchemy.orm import Session
 
 from app.config import Settings, normalize_prefix
-from app.mail.pull import UNCONFIGURED_ERROR, get_setting
+from app.mail.pull import UNCONFIGURED_ERROR, get_setting, is_unconfigured_error
 
 _BUCKET = re.compile(r"\A[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\Z")
 _REGION = re.compile(r"\A[a-z0-9-]{1,32}\Z")
@@ -43,6 +43,21 @@ def connection_view(db: Session, settings: Settings) -> dict:
     }
 
 
+def settle_pull_notice(row, configured: bool) -> None:
+    """Drop a leftover 'set the bucket and restart' notice once a bucket is saved.
+
+    A pull from before the admin form stored that sentence. Saving the bucket
+    does not need a restart, so the sentence should not stay on Pull now.
+    """
+
+    if not is_unconfigured_error(row.last_pull_error):
+        return
+    if configured:
+        row.last_pull_error = ""
+    elif row.last_pull_error != UNCONFIGURED_ERROR:
+        row.last_pull_error = UNCONFIGURED_ERROR
+
+
 def save_bucket(db: Session, settings: Settings, form) -> str:
     row = get_setting(db)
     bucket = str(form.get("bucket") or "").strip()
@@ -61,7 +76,7 @@ def save_bucket(db: Session, settings: Settings, form) -> str:
     row.aws_access_key_id = key_id
     row.aws_secret_access_key = secret
     row.s3_endpoint_url = endpoint
-    if bucket and row.last_pull_error == UNCONFIGURED_ERROR:
+    if bucket and is_unconfigured_error(row.last_pull_error):
         row.last_pull_error = ""
     if not bucket:
         return "The bucket was cleared. Pulls stay off until a bucket is set."

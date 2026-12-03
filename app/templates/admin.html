@@ -63,7 +63,7 @@
       <h2 id="s3-title">Amazon S3</h2>
       <p>SES writes each received message into the bucket as the raw email.</p>
       {% if connection.saved %}
-      <p class="hint">Saved on this device. A restart keeps these values.</p>
+      <p class="hint">Saved on this device. The next pull uses these values. No restart is needed.</p>
       {% elif connection.from_environment %}
       <p class="hint">These values come from the environment. Save to keep them on this device.</p>
       {% endif %}
