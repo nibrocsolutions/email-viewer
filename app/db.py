@@ -39,3 +39,32 @@ def make_engine(url: str) -> Engine:
 
 def make_session_factory(engine: Engine):
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+_SETTINGS_COLUMNS = (
+    ("s3_saved", "BOOLEAN NOT NULL DEFAULT 0", "BOOLEAN NOT NULL DEFAULT FALSE"),
+    ("s3_bucket", "VARCHAR(255) NOT NULL DEFAULT ''", "VARCHAR(255) NOT NULL DEFAULT ''"),
+    ("s3_prefix", "VARCHAR(512) NOT NULL DEFAULT ''", "VARCHAR(512) NOT NULL DEFAULT ''"),
+    ("aws_region", "VARCHAR(32) NOT NULL DEFAULT ''", "VARCHAR(32) NOT NULL DEFAULT ''"),
+    ("aws_access_key_id", "VARCHAR(128) NOT NULL DEFAULT ''", "VARCHAR(128) NOT NULL DEFAULT ''"),
+    ("aws_secret_access_key", "VARCHAR(256) NOT NULL DEFAULT ''", "VARCHAR(256) NOT NULL DEFAULT ''"),
+    ("s3_endpoint_url", "VARCHAR(300) NOT NULL DEFAULT ''", "VARCHAR(300) NOT NULL DEFAULT ''"),
+)
+
+
+def ensure_settings_columns(engine: Engine) -> None:
+    """Add bucket columns on a database created before they existed."""
+
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    if "settings" not in inspector.get_table_names():
+        return
+    present = {column["name"] for column in inspector.get_columns("settings")}
+    sqlite = engine.dialect.name == "sqlite"
+    with engine.begin() as connection:
+        for name, sqlite_type, postgres_type in _SETTINGS_COLUMNS:
+            if name in present:
+                continue
+            column_type = sqlite_type if sqlite else postgres_type
+            connection.execute(text(f"ALTER TABLE settings ADD COLUMN {name} {column_type}"))

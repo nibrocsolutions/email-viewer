@@ -25,6 +25,7 @@ from app.mail.parse import PermanentMailError, parse_email
 from app.models import Attachment, Message, PulledKey, PullFailure, Setting
 
 log = logging.getLogger("mail.pull")
+UNCONFIGURED_ERROR = "No bucket is set. Enter it on the Admin page."
 
 
 @dataclass
@@ -67,7 +68,7 @@ def pull_once(db: Session, settings: Settings, store) -> PullResult:
     db.commit()
     try:
         if store is None:
-            result.error = "S3_BUCKET is not set. Add it to the environment and restart the app."
+            result.error = UNCONFIGURED_ERROR
         else:
             _pull_store(db, settings, store, result)
     except Exception as exc:

@@ -22,6 +22,7 @@ from app.formatting import (
     linkify,
     sender_label,
 )
+from app.mail.connection import effective_settings
 from app.models import Message
 from app.security import ensure_csrf
 from app.web.deps import current_user
@@ -99,7 +100,7 @@ def render(request: Request, db: Session, name: str, status_code: int = 200, **c
         "counts": mail_counts(db) if user is not None else {"inbox": 0, "unread": 0, "starred": 0},
         "timezone": settings.timezone,
         "flash": pop_flash(request),
-        "bucket_configured": settings.bucket_configured,
+        "bucket_configured": effective_settings(db, settings).bucket_configured,
     }
     payload.update(context)
     return templates.TemplateResponse(request, name, payload, status_code=status_code)

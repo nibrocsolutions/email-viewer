@@ -42,6 +42,13 @@ class Setting(Base):
     last_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_abandoned: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     next_pull_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    s3_saved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    s3_bucket: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    s3_prefix: Mapped[str] = mapped_column(String(512), nullable=False, default="")
+    aws_region: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    aws_access_key_id: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    aws_secret_access_key: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    s3_endpoint_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
 
 
 class Message(Base):

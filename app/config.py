@@ -1,7 +1,8 @@
 """Environment configuration.
 
-Secrets are read from the environment only. Nothing in this module has a
-production credential of its own.
+The environment supplies the first values. Bucket settings saved on the
+admin page then take their place. Nothing in this module has a production
+credential of its own.
 """
 
 from __future__ import annotations

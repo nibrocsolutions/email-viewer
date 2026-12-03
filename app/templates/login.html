@@ -13,11 +13,15 @@
       <input type="hidden" name="next" value="{{ next_url }}">
       <label>
         <span>Email</span>
-        <input type="email" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required enterkeyhint="next">
+        <input type="email" name="email" value="{{ remembered_email }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required enterkeyhint="next">
       </label>
       <label>
         <span>Password</span>
         <input type="password" name="password" autocomplete="current-password" required enterkeyhint="go">
+      </label>
+      <label class="check">
+        <input type="checkbox" name="remember" value="1"{% if remember %} checked{% endif %}>
+        <span>Remember email</span>
       </label>
       <button type="submit" class="btn btn-primary">Sign in</button>
     </form>

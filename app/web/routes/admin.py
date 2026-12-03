@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.constants import INTERVAL_MINUTES, interval_phrase
 from app.formatting import as_utc
+from app.mail.connection import BucketFormError, connection_view, effective_settings, save_bucket
 from app.mail.pull import get_setting, pull_once, reschedule
 from app.mail.store import open_store
 from app.web.deps import flash, get_db, posted, redirect, require_user
@@ -17,11 +18,11 @@ from app.web.rendering import render
 router = APIRouter()
 
 
-def resolve_store(request: Request):
+def resolve_store(request: Request, db):
     override = getattr(request.app.state, "store_override", None)
     if override is not None:
         return override
-    return open_store(request.app.state.settings)
+    return open_store(effective_settings(db, request.app.state.settings))
 
 
 @router.get("/admin")
@@ -36,7 +37,7 @@ def admin_page(request: Request, db: Session = Depends(get_db)):
         setting=row,
         phrase=interval_phrase(row.pull_interval_minutes),
         pulling=_pulling(row),
-        connection=_connection(request),
+        connection=connection_view(db, request.app.state.settings),
     )
 
 
@@ -72,7 +73,7 @@ async def pull_now(request: Request, db: Session = Depends(get_db)):
         request.app.state.scheduler.request_pull()
         flash(request, "Pull started. This page updates while it runs.")
         return redirect("/admin")
-    result = pull_once(db, settings, resolve_store(request))
+    result = pull_once(db, settings, resolve_store(request, db))
     if result.error:
         flash(request, result.error, "error")
     elif not result.configured:
@@ -93,17 +94,18 @@ def _pulling(row) -> bool:
     return as_utc(row.next_pull_at) <= datetime.now(timezone.utc) and bool(row.pull_requested)
 
 
-def _connection(request: Request) -> dict:
-    settings = request.app.state.settings
-    if settings.access_key_set:
-        credentials = "An access key is set in the environment."
-    else:
-        credentials = "No access key is set. The AWS credential chain is used."
-    prefix = settings.s3_prefix or "Whole bucket"
-    return {
-        "bucket": settings.s3_bucket or "Not set",
-        "prefix": prefix,
-        "region": settings.aws_region,
-        "credentials": credentials,
-        "configured": settings.bucket_configured,
-    }
+@router.post("/admin/bucket")
+async def save_bucket_settings(request: Request, db: Session = Depends(get_db)):
+    require_user(request, db)
+    form = await posted(request)
+    try:
+        message = save_bucket(db, request.app.state.settings, form)
+    except BucketFormError as exc:
+        flash(request, exc.message, "error")
+        return redirect("/admin")
+    db.commit()
+    request.state.db_done = True
+    flash(request, message)
+    if request.app.state.settings.schedule_pulls:
+        request.app.state.scheduler.nudge()
+    return redirect("/admin")
