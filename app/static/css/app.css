@@ -375,6 +375,7 @@ img { max-width: 100%; height: auto; }
   margin: 16px 0;
 }
 .panel h2 { margin: 0 0 8px; font-size: 1.05rem; letter-spacing: -0.02em; }
+.alert-test { margin-top: 12px; }
 .stack { display: grid; gap: 12px; }
 label span { display: block; font-weight: 600; margin-bottom: 6px; }
 .field-hint { color: var(--muted); font-weight: 400; font-size: 0.9rem; margin: 6px 0 0; }

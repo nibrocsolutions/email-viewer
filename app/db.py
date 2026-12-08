@@ -49,6 +49,10 @@ _SETTINGS_COLUMNS = (
     ("aws_access_key_id", "VARCHAR(128) NOT NULL DEFAULT ''", "VARCHAR(128) NOT NULL DEFAULT ''"),
     ("aws_secret_access_key", "VARCHAR(256) NOT NULL DEFAULT ''", "VARCHAR(256) NOT NULL DEFAULT ''"),
     ("s3_endpoint_url", "VARCHAR(300) NOT NULL DEFAULT ''", "VARCHAR(300) NOT NULL DEFAULT ''"),
+    ("alert_url", "VARCHAR(500) NOT NULL DEFAULT ''", "VARCHAR(500) NOT NULL DEFAULT ''"),
+    ("alert_token", "VARCHAR(200) NOT NULL DEFAULT ''", "VARCHAR(200) NOT NULL DEFAULT ''"),
+    ("last_alert_error", "TEXT NOT NULL DEFAULT ''", "TEXT NOT NULL DEFAULT ''"),
+    ("last_alert_at", "DATETIME", "TIMESTAMP WITH TIME ZONE"),
 )
 
 

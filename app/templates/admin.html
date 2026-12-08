@@ -59,6 +59,46 @@
       </form>
     </section>
 
+    <section class="panel" aria-labelledby="alert-title">
+      <h2 id="alert-title">New mail alert</h2>
+      <p>When a pull saves new mail, a notification goes to an ntfy topic on your phone. A pull that finds nothing new stays quiet.</p>
+      <p class="hint">Install the ntfy app and subscribe to the same topic. Use a long topic name so it is hard to guess. Leave the address blank to turn alerts off.</p>
+      {% if alert.url %}
+      <p class="hint">Alerts are on.</p>
+      {% endif %}
+      {% if alert.sent_at %}
+      <p class="status-line">Last alert {{ alert.sent_at|reader_when(timezone) }}.</p>
+      {% endif %}
+      {% if alert.error %}
+      <p class="banner banner-warn">{{ alert.error }}</p>
+      {% endif %}
+      <form method="post" action="/admin/alert" class="stack" autocomplete="off">
+        {{ csrf() }}
+        <label>
+          <span>Topic URL</span>
+          <input type="url" name="alert_url" value="{{ alert.url }}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://ntfy.sh/your-long-topic" enterkeyhint="next">
+        </label>
+        <label>
+          <span>Access token</span>
+          <input type="password" name="alert_token" value="" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Optional, for a locked topic" enterkeyhint="done">
+          {% if alert.token_saved %}
+          <span class="field-hint">A token is saved. Leave this blank to keep it.</span>
+          {% endif %}
+        </label>
+        {% if alert.token_saved %}
+        <label class="check">
+          <input type="checkbox" name="clear_alert_token" value="1">
+          <span>Remove the saved token</span>
+        </label>
+        {% endif %}
+        <button type="submit" class="btn btn-primary">Save alert</button>
+      </form>
+      <form method="post" action="/admin/alert/test" class="alert-test">
+        {{ csrf() }}
+        <button type="submit" class="btn btn-ghost">Send test</button>
+      </form>
+    </section>
+
     <section class="panel" aria-labelledby="s3-title">
       <h2 id="s3-title">Amazon S3</h2>
       <p>SES writes each received message into the bucket as the raw email.</p>
