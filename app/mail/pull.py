@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -47,6 +47,7 @@ class PullResult:
     abandoned: int = 0
     remaining: int = 0
     error: str | None = None
+    subjects: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -86,6 +87,8 @@ def pull_once(db: Session, settings: Settings, store) -> PullResult:
         result.error = clean_error(exc)
     finally:
         _finish(db, result)
+    if result.imported > 0:
+        _notify_new_mail(db, settings, result)
     return result
 
 
@@ -273,6 +276,8 @@ def _pull_store(db: Session, settings: Settings, store, result: PullResult) -> N
             continue
         if outcome.outcome == "imported":
             result.imported += 1
+            if outcome.message is not None and len(result.subjects) < 20:
+                result.subjects.append(_alert_line(outcome.message))
         elif outcome.outcome == "abandoned":
             result.abandoned += 1
         else:
@@ -320,6 +325,45 @@ def _finish(db: Session, result: PullResult) -> None:
     row.last_failed = result.failed
     row.last_abandoned = result.abandoned
     db.commit()
+
+
+def _alert_line(message: Message) -> str:
+    from app.formatting import sender_label
+
+    who = sender_label(message.from_name, message.from_email).replace("\n", " ").strip() or "Unknown sender"
+    subject = (message.subject or "(no subject)").replace("\n", " ").strip() or "(no subject)"
+    return f"{who} — {subject}"[:180]
+
+
+def _notify_new_mail(db: Session, settings: Settings, result: PullResult) -> None:
+    from app.mail.notify import NotifyError, alert_text, inbox_click, send_ntfy
+
+    try:
+        row = get_setting(db)
+        url = (row.alert_url or "").strip()
+        if not url:
+            return
+        title, body = alert_text(result.imported, result.subjects)
+        send_ntfy(url, row.alert_token or "", title, body, click=inbox_click(settings.app_base_url))
+        row.last_alert_error = ""
+        row.last_alert_at = datetime.now(timezone.utc)
+        db.commit()
+    except NotifyError as exc:
+        log.warning("new mail alert failed")
+        _record_alert_error(db, exc.message)
+    except Exception:
+        log.exception("new mail alert failed")
+        _record_alert_error(db, "The alert could not be sent.")
+
+
+def _record_alert_error(db: Session, message: str) -> None:
+    try:
+        db.rollback()
+        row = get_setting(db)
+        row.last_alert_error = message[:300]
+        db.commit()
+    except Exception:
+        log.exception("could not record the alert error")
 
 
 def _remember(db: Session, *, bucket: str, key: str, outcome: str, message_id: str | None = None, note: str = "") -> None:

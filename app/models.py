@@ -49,6 +49,10 @@ class Setting(Base):
     aws_access_key_id: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     aws_secret_access_key: Mapped[str] = mapped_column(String(256), nullable=False, default="")
     s3_endpoint_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    alert_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    alert_token: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    last_alert_error: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    last_alert_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Message(Base):

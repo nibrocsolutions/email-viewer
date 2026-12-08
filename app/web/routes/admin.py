@@ -16,6 +16,7 @@ from app.mail.connection import (
     save_bucket,
     settle_pull_notice,
 )
+from app.mail.notify import AlertFormError, NotifyError, inbox_click, save_alert, send_ntfy
 from app.mail.pull import get_setting, pull_once, reschedule
 from app.mail.store import open_store
 from app.web.deps import flash, get_db, posted, redirect, require_user
@@ -46,6 +47,7 @@ def admin_page(request: Request, db: Session = Depends(get_db)):
         phrase=interval_phrase(row.pull_interval_minutes),
         pulling=_pulling(row),
         connection=connection,
+        alert=_alert_view(row),
     )
 
 
@@ -117,3 +119,57 @@ async def save_bucket_settings(request: Request, db: Session = Depends(get_db)):
     if request.app.state.settings.schedule_pulls:
         request.app.state.scheduler.nudge()
     return redirect("/admin")
+
+
+@router.post("/admin/alert")
+async def save_alert_settings(request: Request, db: Session = Depends(get_db)):
+    require_user(request, db)
+    form = await posted(request)
+    try:
+        message = save_alert(db, form)
+    except AlertFormError as exc:
+        flash(request, exc.message, "error")
+        return redirect("/admin")
+    db.commit()
+    request.state.db_done = True
+    flash(request, message)
+    return redirect("/admin")
+
+
+@router.post("/admin/alert/test")
+async def send_test_alert(request: Request, db: Session = Depends(get_db)):
+    require_user(request, db)
+    await posted(request)
+    row = get_setting(db)
+    if not (row.alert_url or "").strip():
+        flash(request, "Save an ntfy topic first.", "error")
+        return redirect("/admin")
+    try:
+        send_ntfy(
+            row.alert_url,
+            row.alert_token or "",
+            "Mail",
+            "This is a test. New mail will show up here after a pull.",
+            click=inbox_click(request.app.state.settings.app_base_url),
+        )
+    except NotifyError as exc:
+        row.last_alert_error = exc.message
+        db.commit()
+        request.state.db_done = True
+        flash(request, exc.message, "error")
+        return redirect("/admin")
+    row.last_alert_error = ""
+    row.last_alert_at = datetime.now(timezone.utc)
+    db.commit()
+    request.state.db_done = True
+    flash(request, "Test alert sent.")
+    return redirect("/admin")
+
+
+def _alert_view(row) -> dict:
+    return {
+        "url": row.alert_url or "",
+        "token_saved": bool(row.alert_token),
+        "error": row.last_alert_error or "",
+        "sent_at": row.last_alert_at,
+    }

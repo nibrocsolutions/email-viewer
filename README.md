@@ -71,6 +71,12 @@ Values saved on Admin are kept in this device's database and are used instead of
 
 A pull that finds a large backlog saves 100 new messages at a time and continues until it is caught up. After that it waits for the schedule. Files larger than 40 MB, empty files, and files that are not email are set aside and are not retried. A download error is retried up to five times.
 
+## New mail alert
+
+Admin can send a phone notification when a pull saves at least one new message. A pull that only finds mail it already has stays quiet.
+
+The notification is an [ntfy](https://ntfy.sh) topic. Install the ntfy app on your phone, subscribe to a long topic name, and paste `https://ntfy.sh/that-topic` into **New mail alert**. A locked topic can also take an access token. **Send test** checks the phone before any mail arrives. Leave the topic blank to turn alerts off.
+
 ## Schedule
 
 The first schedule is hourly. **Admin** has a dropdown to change it:
